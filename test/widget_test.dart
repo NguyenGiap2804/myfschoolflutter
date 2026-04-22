@@ -1,31 +1,61 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:myfschools/app.dart';
-
-import 'package:myfschools/main.dart';
+import 'package:myfschools/data/datasources/auth_controller.dart';
+import 'package:myfschools/presentation/pages/mobile_session_router.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('mobile session routing', () {
+    const studentSession = AuthSession(
+      userId: '1',
+      username: 'student01',
+      fullName: 'Student One',
+      email: 'student01@example.com',
+      phone: '0123456789',
+      activeRole: 'STUDENT',
+      roles: ['STUDENT'],
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      rememberMe: true,
+      studentId: '1001',
+      studentCode: 'SE1001',
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    const parentSession = AuthSession(
+      userId: '2',
+      username: 'parent01',
+      fullName: 'Parent One',
+      email: 'parent01@example.com',
+      phone: '0987654321',
+      activeRole: 'PARENT',
+      roles: ['PARENT'],
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      rememberMe: true,
+      parentId: '501',
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    const adminSession = AuthSession(
+      userId: '3',
+      username: 'admin01',
+      fullName: 'Admin One',
+      email: 'admin01@example.com',
+      phone: '0111111111',
+      activeRole: 'ADMIN',
+      roles: ['ADMIN'],
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      rememberMe: true,
+    );
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    test('supports student and parent roles on mobile', () {
+      expect(supportsMobileRole(studentSession), isTrue);
+      expect(supportsMobileRole(parentSession), isTrue);
+      expect(supportsMobileRole(adminSession), isFalse);
+    });
+
+    test('detects whether the active mobile role is usable', () {
+      expect(hasActiveMobileRole(studentSession), isTrue);
+      expect(hasActiveMobileRole(parentSession), isTrue);
+      expect(hasActiveMobileRole(adminSession), isFalse);
+    });
   });
 }

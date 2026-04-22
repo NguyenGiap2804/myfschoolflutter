@@ -44,7 +44,7 @@ class _ChatDetailPageState extends State<ChatDetailPage> {
       config: StompConfig(
         url: wsUrl,
         onConnect: onConnect,
-        onWebSocketError: (dynamic error) => print(error.toString()),
+        onWebSocketError: (dynamic error) => debugPrint(error.toString()),
       ),
     );
     stompClient?.activate();

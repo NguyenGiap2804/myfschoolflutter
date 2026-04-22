@@ -1,14 +1,10 @@
-// ============================================================
-// FILE: lib/screens/student_grade_screen.dart
-// MỤC ĐÍCH: Xem điểm cho SV, phân theo KỲ + NĂM (chọn bằng tab)
-// ============================================================
-
 import 'package:flutter/material.dart';
-import 'package:myfschools/data/datasources/grade_controller.dart';
+import 'package:myfschools/data/datasources/student_portal_controller.dart';
 import 'package:myfschools/domain/entities/grade.dart';
 
 class StudentGradeScreen extends StatefulWidget {
   final String studentId;
+
   const StudentGradeScreen({super.key, required this.studentId});
 
   @override
@@ -16,7 +12,7 @@ class StudentGradeScreen extends StatefulWidget {
 }
 
 class _StudentGradeScreenState extends State<StudentGradeScreen> {
-  final GradeController _controller = GradeController();
+  final StudentPortalController _controller = StudentPortalController();
   late Future<List<Grade>> _futureGrades;
 
   List<Grade> _allGrades = [];
@@ -31,22 +27,50 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
   }
 
   void _loadGrades() {
-    _futureGrades = _controller.fetchGradesByStudent(widget.studentId);
+    _futureGrades = _loadGradesFuture();
     _futureGrades.then((grades) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
+
       setState(() {
         _allGrades = grades;
-        // Lấy tất cả năm học (unique, sắp xếp mới trước)
-        _years = grades.map((g) => g.academicYear).toSet().toList()
+        _years = grades.map((grade) => grade.academicYear).toSet().toList()
           ..sort((a, b) => b.compareTo(a));
-        if (_years.isNotEmpty && (_selectedYear.isEmpty || !_years.contains(_selectedYear))) {
+
+        if (_years.isNotEmpty &&
+            (_selectedYear.isEmpty || !_years.contains(_selectedYear))) {
           _selectedYear = _years.first;
         }
-        // Lấy các kỳ có trong năm đã chọn
+
         _autoSelectSemester();
       });
     });
+
     setState(() {});
+  }
+
+  Future<List<Grade>> _loadGradesFuture() async {
+    final result = await _controller.fetchGrades();
+    if (result.isFailure) {
+      throw Exception(result.error.message);
+    }
+
+    return result.data
+        .map(
+          (grade) => Grade(
+            gradeID: grade.gradeID,
+            studentID: widget.studentId,
+            subjectCode: grade.subjectCode,
+            semester: grade.semester,
+            academicYear: grade.academicYear,
+            score: grade.score,
+            letterGrade: grade.letterGrade,
+            gpa: grade.gpa,
+            teacherRemarks: grade.teacherRemarks,
+          ),
+        )
+        .toList();
   }
 
   void _autoSelectSemester() {
@@ -57,54 +81,82 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
   }
 
   List<String> _getSemestersForYear(String year) {
-    final sems = _allGrades
-        .where((g) => g.academicYear == year)
-        .map((g) => g.semester)
+    final semesters = _allGrades
+        .where((grade) => grade.academicYear == year)
+        .map((grade) => grade.semester)
         .toSet()
         .toList();
-    // Sắp theo thứ tự: Spring → Summer → Fall
+
     const order = {'Spring': 1, 'Summer': 2, 'Fall': 3};
-    sems.sort((a, b) => (order[a] ?? 0).compareTo(order[b] ?? 0));
-    return sems;
+    semesters.sort((a, b) => (order[a] ?? 0).compareTo(order[b] ?? 0));
+    return semesters;
   }
 
   List<Grade> get _filteredGrades {
     return _allGrades
-        .where((g) => g.academicYear == _selectedYear && g.semester == _selectedSemester)
+        .where(
+          (grade) =>
+              grade.academicYear == _selectedYear &&
+              grade.semester == _selectedSemester,
+        )
         .toList();
   }
 
   Color _gradeColor(String? letter) {
-    if (letter == null) return Colors.grey;
-    if (letter.startsWith('A')) return const Color(0xFF2ECC71);
-    if (letter.startsWith('B')) return const Color(0xFF3498DB);
-    if (letter.startsWith('C')) return const Color(0xFFF39C12);
+    if (letter == null) {
+      return Colors.grey;
+    }
+    if (letter.startsWith('A')) {
+      return const Color(0xFF2ECC71);
+    }
+    if (letter.startsWith('B')) {
+      return const Color(0xFF3498DB);
+    }
+    if (letter.startsWith('C')) {
+      return const Color(0xFFF39C12);
+    }
     return const Color(0xFFE74C3C);
   }
 
   List<Color> _gradeGradient(String? letter) {
-    if (letter == null) return [Colors.grey.shade400, Colors.grey.shade600];
-    if (letter.startsWith('A')) return [const Color(0xFF2ECC71), const Color(0xFF27AE60)];
-    if (letter.startsWith('B')) return [const Color(0xFF3498DB), const Color(0xFF2980B9)];
-    if (letter.startsWith('C')) return [const Color(0xFFF39C12), const Color(0xFFE67E22)];
+    if (letter == null) {
+      return [Colors.grey.shade400, Colors.grey.shade600];
+    }
+    if (letter.startsWith('A')) {
+      return [const Color(0xFF2ECC71), const Color(0xFF27AE60)];
+    }
+    if (letter.startsWith('B')) {
+      return [const Color(0xFF3498DB), const Color(0xFF2980B9)];
+    }
+    if (letter.startsWith('C')) {
+      return [const Color(0xFFF39C12), const Color(0xFFE67E22)];
+    }
     return [const Color(0xFFE74C3C), const Color(0xFFC0392B)];
   }
 
   IconData _semesterIcon(String semester) {
     switch (semester) {
-      case 'Spring': return Icons.local_florist_rounded;
-      case 'Summer': return Icons.wb_sunny_rounded;
-      case 'Fall': return Icons.eco_rounded;
-      default: return Icons.calendar_month_rounded;
+      case 'Spring':
+        return Icons.local_florist_rounded;
+      case 'Summer':
+        return Icons.wb_sunny_rounded;
+      case 'Fall':
+        return Icons.eco_rounded;
+      default:
+        return Icons.calendar_month_rounded;
     }
   }
 
   String _semesterLabel(String semester) {
     switch (semester) {
-      case 'Spring': return 'Xuân';
-      case 'Summer': return 'Hè';
-      case 'Fall': return 'Thu';
-      default: return semester;
+      case 'Spring':
+        return 'Xuan';
+      case 'Summer':
+        return 'He';
+      case 'Fall':
+        return 'Thu';
+      default:
+        return semester;
     }
   }
 
@@ -114,54 +166,80 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
       backgroundColor: const Color(0xFFF0F2F5),
       body: CustomScrollView(
         slivers: [
-          // ===== APPBAR =====
           SliverAppBar(
             expandedHeight: 120,
             floating: false,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
-              title: Text('Bảng điểm — ${widget.studentId}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              title: Text(
+                'Bang diem - ${widget.studentId}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
               background: Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF3498DB), Color(0xFF2980B9), Color(0xFF1F6DAD)],
+                    colors: [
+                      Color(0xFF3498DB),
+                      Color(0xFF2980B9),
+                      Color(0xFF1F6DAD),
+                    ],
                   ),
                 ),
                 child: const Center(
                   child: Padding(
                     padding: EdgeInsets.only(bottom: 30),
-                    child: Icon(Icons.school_rounded, size: 40, color: Colors.white24),
+                    child: Icon(
+                      Icons.school_rounded,
+                      size: 40,
+                      color: Colors.white24,
+                    ),
                   ),
                 ),
               ),
             ),
             actions: [
-              // ===== NĂM HỌC (dropdown góc phải) =====
               if (_years.isNotEmpty)
                 Container(
                   margin: const EdgeInsets.only(right: 8, top: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       value: _selectedYear,
-                      icon: const Icon(Icons.expand_more, color: Colors.white, size: 18),
+                      icon: const Icon(
+                        Icons.expand_more,
+                        color: Colors.white,
+                        size: 18,
+                      ),
                       dropdownColor: const Color(0xFF2980B9),
-                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                      items: _years.map((y) => DropdownMenuItem(
-                        value: y,
-                        child: Text(y),
-                      )).toList(),
-                      onChanged: (val) {
-                        if (val == null) return;
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      items: _years
+                          .map(
+                            (year) => DropdownMenuItem<String>(
+                              value: year,
+                              child: Text(year),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null) {
+                          return;
+                        }
+
                         setState(() {
-                          _selectedYear = val;
+                          _selectedYear = value;
                           _autoSelectSemester();
                         });
                       },
@@ -174,8 +252,6 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
               ),
             ],
           ),
-
-          // ===== BODY =====
           SliverToBoxAdapter(
             child: FutureBuilder<List<Grade>>(
               future: _futureGrades,
@@ -189,7 +265,10 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
                         children: [
                           CircularProgressIndicator(color: Color(0xFF3498DB)),
                           SizedBox(height: 16),
-                          Text('Đang tải bảng điểm...', style: TextStyle(color: Colors.grey)),
+                          Text(
+                            'Dang tai bang diem...',
+                            style: TextStyle(color: Colors.grey),
+                          ),
                         ],
                       ),
                     ),
@@ -209,16 +288,26 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
                               color: Colors.red.shade50,
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Icon(Icons.cloud_off_rounded, size: 48, color: Colors.red),
+                            child: const Icon(
+                              Icons.cloud_off_rounded,
+                              size: 48,
+                              color: Colors.red,
+                            ),
                           ),
                           const SizedBox(height: 16),
-                          Text('${snapshot.error}', textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.red.shade300, fontSize: 12)),
+                          Text(
+                            '${snapshot.error}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.red.shade300,
+                              fontSize: 12,
+                            ),
+                          ),
                           const SizedBox(height: 12),
                           ElevatedButton.icon(
                             onPressed: _loadGrades,
                             icon: const Icon(Icons.refresh),
-                            label: const Text('Thử lại'),
+                            label: const Text('Thu lai'),
                           ),
                         ],
                       ),
@@ -233,9 +322,16 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.inbox_rounded, size: 48, color: Colors.grey),
+                          Icon(
+                            Icons.inbox_rounded,
+                            size: 48,
+                            color: Colors.grey,
+                          ),
                           SizedBox(height: 12),
-                          Text('Chưa có điểm nào.', style: TextStyle(color: Colors.grey, fontSize: 16)),
+                          Text(
+                            'Chua co diem nao.',
+                            style: TextStyle(color: Colors.grey, fontSize: 16),
+                          ),
                         ],
                       ),
                     ),
@@ -244,14 +340,19 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
 
                 final semesters = _getSemestersForYear(_selectedYear);
                 final filtered = _filteredGrades;
-                final avgGpa = _allGrades.map((g) => g.gpa).reduce((a, b) => a + b) / _allGrades.length;
+                final avgGpa = _allGrades
+                        .map((grade) => grade.gpa)
+                        .reduce((a, b) => a + b) /
+                    _allGrades.length;
                 final semGpa = filtered.isNotEmpty
-                    ? filtered.map((g) => g.gpa).reduce((a, b) => a + b) / filtered.length
+                    ? filtered
+                            .map((grade) => grade.gpa)
+                            .reduce((a, b) => a + b) /
+                        filtered.length
                     : 0.0;
 
                 return Column(
                   children: [
-                    // ===== SEMESTER TABS =====
                     Container(
                       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                       padding: const EdgeInsets.all(4),
@@ -259,45 +360,82 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
-                          BoxShadow(color: Colors.black.withOpacity(0.05),
-                              blurRadius: 10, offset: const Offset(0, 3)),
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
                         ],
                       ),
                       child: Row(
-                        children: semesters.map((sem) {
-                          final isSelected = sem == _selectedSemester;
+                        children: semesters.map((semester) {
+                          final isSelected = semester == _selectedSemester;
                           final count = _allGrades
-                              .where((g) => g.academicYear == _selectedYear && g.semester == sem)
+                              .where(
+                                (grade) =>
+                                    grade.academicYear == _selectedYear &&
+                                    grade.semester == semester,
+                              )
                               .length;
+
                           return Expanded(
                             child: GestureDetector(
-                              onTap: () => setState(() => _selectedSemester = sem),
+                              onTap: () {
+                                setState(() {
+                                  _selectedSemester = semester;
+                                });
+                              },
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 250),
                                 curve: Curves.easeOut,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: isSelected ? const Color(0xFF3498DB) : Colors.transparent,
+                                  color: isSelected
+                                      ? const Color(0xFF3498DB)
+                                      : Colors.transparent,
                                   borderRadius: BorderRadius.circular(12),
                                   boxShadow: isSelected
-                                      ? [BoxShadow(color: const Color(0xFF3498DB).withOpacity(0.3),
-                                          blurRadius: 8, offset: const Offset(0, 3))]
+                                      ? [
+                                          BoxShadow(
+                                            color: const Color(
+                                              0xFF3498DB,
+                                            ).withValues(alpha: 0.3),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ]
                                       : [],
                                 ),
                                 child: Column(
                                   children: [
-                                    Icon(_semesterIcon(sem), size: 20,
-                                        color: isSelected ? Colors.white : Colors.grey.shade400),
+                                    Icon(
+                                      _semesterIcon(semester),
+                                      size: 20,
+                                      color: isSelected
+                                          ? Colors.white
+                                          : Colors.grey.shade400,
+                                    ),
                                     const SizedBox(height: 4),
-                                    Text(_semesterLabel(sem),
-                                        style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.bold,
-                                            color: isSelected ? Colors.white : Colors.grey.shade500)),
-                                    Text('$count môn',
-                                        style: TextStyle(
-                                            fontSize: 10,
-                                            color: isSelected ? Colors.white70 : Colors.grey.shade400)),
+                                    Text(
+                                      _semesterLabel(semester),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : Colors.grey.shade500,
+                                      ),
+                                    ),
+                                    Text(
+                                      '$count mon',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: isSelected
+                                            ? Colors.white70
+                                            : Colors.grey.shade400,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -306,8 +444,6 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
                         }).toList(),
                       ),
                     ),
-
-                    // ===== STATS =====
                     Container(
                       margin: const EdgeInsets.all(16),
                       padding: const EdgeInsets.all(16),
@@ -315,25 +451,38 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
-                          BoxShadow(color: Colors.black.withOpacity(0.05),
-                              blurRadius: 10, offset: const Offset(0, 4)),
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
                         ],
                       ),
                       child: Row(
                         children: [
-                          _statItem('Số môn', '${filtered.length}',
-                              Icons.menu_book_rounded, const Color(0xFF3498DB)),
+                          _statItem(
+                            'So mon',
+                            '${filtered.length}',
+                            Icons.menu_book_rounded,
+                            const Color(0xFF3498DB),
+                          ),
                           _statDivider(),
-                          _statItem('GPA kỳ', semGpa.toStringAsFixed(2),
-                              Icons.star_rounded, const Color(0xFFF39C12)),
+                          _statItem(
+                            'GPA ky',
+                            semGpa.toStringAsFixed(2),
+                            Icons.star_rounded,
+                            const Color(0xFFF39C12),
+                          ),
                           _statDivider(),
-                          _statItem('GPA tổng', avgGpa.toStringAsFixed(2),
-                              Icons.emoji_events_rounded, const Color(0xFF9B59B6)),
+                          _statItem(
+                            'GPA tong',
+                            avgGpa.toStringAsFixed(2),
+                            Icons.emoji_events_rounded,
+                            const Color(0xFF9B59B6),
+                          ),
                         ],
                       ),
                     ),
-
-                    // ===== GRADE CARDS =====
                     if (filtered.isEmpty)
                       Container(
                         height: 200,
@@ -341,15 +490,24 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.inbox_rounded, size: 48, color: Colors.grey.shade300),
+                            Icon(
+                              Icons.inbox_rounded,
+                              size: 48,
+                              color: Colors.grey.shade300,
+                            ),
                             const SizedBox(height: 12),
-                            Text('Chưa có điểm kỳ ${_semesterLabel(_selectedSemester)}',
-                                style: TextStyle(color: Colors.grey.shade400, fontSize: 14)),
+                            Text(
+                              'Chua co diem ky ${_semesterLabel(_selectedSemester)}',
+                              style: TextStyle(
+                                color: Colors.grey.shade400,
+                                fontSize: 14,
+                              ),
+                            ),
                           ],
                         ),
                       )
                     else
-                      ...filtered.map((grade) => _buildGradeCard(grade)),
+                      ...filtered.map(_buildGradeCard),
                     const SizedBox(height: 20),
                   ],
                 );
@@ -367,8 +525,18 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
         children: [
           Icon(icon, color: color, size: 22),
           const SizedBox(height: 6),
-          Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
-          Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+          ),
         ],
       ),
     );
@@ -385,7 +553,11 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
         ],
       ),
       child: Padding(
@@ -393,23 +565,34 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
         child: Row(
           children: [
             Container(
-              width: 52, height: 52,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                   colors: _gradeGradient(grade.letterGrade),
                 ),
                 borderRadius: BorderRadius.circular(14),
                 boxShadow: [
                   BoxShadow(
-                    color: _gradeColor(grade.letterGrade).withOpacity(0.3),
-                    blurRadius: 8, offset: const Offset(0, 3),
+                    color: _gradeColor(
+                      grade.letterGrade,
+                    ).withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
               child: Center(
-                child: Text(grade.letterGrade ?? '?',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                child: Text(
+                  grade.letterGrade ?? '?',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 14),
@@ -419,30 +602,58 @@ class _StudentGradeScreenState extends State<StudentGradeScreen> {
                 children: [
                   Row(
                     children: [
-                      Text(grade.subjectCode,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      Text(
+                        grade.subjectCode,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
-                          color: _gradeColor(grade.letterGrade).withOpacity(0.1),
+                          color: _gradeColor(
+                            grade.letterGrade,
+                          ).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: Text('${grade.score.toStringAsFixed(1)} pts',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold,
-                                color: _gradeColor(grade.letterGrade))),
+                        child: Text(
+                          '${grade.score.toStringAsFixed(1)} pts',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _gradeColor(grade.letterGrade),
+                          ),
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('GPA: ${grade.gpa.toStringAsFixed(1)}',
-                      style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                  if (grade.teacherRemarks != null && grade.teacherRemarks!.isNotEmpty)
+                  Text(
+                    'GPA: ${grade.gpa.toStringAsFixed(1)}',
+                    style: TextStyle(
+                      color: Colors.grey.shade500,
+                      fontSize: 12,
+                    ),
+                  ),
+                  if (grade.teacherRemarks != null &&
+                      grade.teacherRemarks!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('💬 ${grade.teacherRemarks}',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade400, fontStyle: FontStyle.italic),
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        'Nhan xet: ${grade.teacherRemarks}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade400,
+                          fontStyle: FontStyle.italic,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
               ),

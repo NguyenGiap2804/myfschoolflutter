@@ -10,7 +10,6 @@ class Mark extends StatefulWidget {
 
 class _MarkState extends State<Mark> {
   late Future<List<Map<String, dynamic>>> _marksFuture;
-  final String _userEmail = 'student@fpt.edu.vn'; // Hardcode for demo
 
   @override
   void initState() {

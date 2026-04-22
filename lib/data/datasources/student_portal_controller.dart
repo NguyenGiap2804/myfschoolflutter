@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:myfschools/core/errors/failures.dart';
 import 'package:myfschools/data/datasources/api_service.dart';
+import 'package:myfschools/domain/entities/grade.dart';
 
 class StudentDashboardData {
   final String studentCode;
@@ -151,6 +152,55 @@ class StudentNotificationItem {
 }
 
 class StudentPortalController {
+  Future<Result<List<Grade>, Failure>> fetchGrades() async {
+    try {
+      final response = await ApiService.get('/students/me/grades');
+      final decoded = _decodeResponse(response.body);
+      if (decoded.isFailure) {
+        return Result.failure(decoded.error);
+      }
+
+      if (response.statusCode != 200) {
+        return Result.failure(
+          ServerFailure(_extractMessage(decoded.data, 'Khong the tai bang diem.')),
+        );
+      }
+
+      final data = decoded.data['data'];
+      if (data is! List<dynamic>) {
+        return const Result.failure(
+          ParseFailure('Danh sach diem tu may chu khong hop le.'),
+        );
+      }
+
+      return Result.success(
+        data.map((item) {
+          final json = item as Map<String, dynamic>;
+          final termCode = (json['termCode'] ?? '').toString();
+          return Grade(
+            gradeID: (json['classId'] as num?)?.toInt() ?? 0,
+            studentID: '',
+            subjectCode: (json['subjectCode'] ?? '').toString(),
+            semester: _semesterFromTerm(termCode),
+            academicYear: _academicYearFromTerm(termCode),
+            score: (json['averageScore'] as num?)?.toDouble() ?? 0,
+            letterGrade: json['letterGrade']?.toString(),
+            gpa: (json['gpaValue'] as num?)?.toDouble() ?? 0,
+            teacherRemarks: json['teacherRemark']?.toString(),
+          );
+        }).toList(),
+      );
+    } on SocketException {
+      return const Result.failure(
+        NetworkFailure('Khong the ket noi toi may chu.'),
+      );
+    } catch (error) {
+      return Result.failure(
+        GenericFailure('Co loi khi tai bang diem: $error'),
+      );
+    }
+  }
+
   Future<Result<StudentDashboardData, Failure>> fetchDashboard() async {
     try {
       final response = await ApiService.get('/students/me/dashboard');
@@ -288,6 +338,28 @@ class StudentPortalController {
       return message.trim();
     }
     return fallback;
+  }
+
+  String _semesterFromTerm(String termCode) {
+    final normalized = termCode.toUpperCase();
+    if (normalized.contains('SPRING')) {
+      return 'Spring';
+    }
+    if (normalized.contains('SUMMER')) {
+      return 'Summer';
+    }
+    if (normalized.contains('FALL')) {
+      return 'Fall';
+    }
+    return termCode;
+  }
+
+  String _academicYearFromTerm(String termCode) {
+    final parts = termCode.split('-');
+    if (parts.length >= 2) {
+      return parts.first;
+    }
+    return termCode;
   }
 }
 
