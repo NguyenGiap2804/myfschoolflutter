@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'screens/fpt_sign_in_screen.dart';
+import 'package:myfschools/data/datasources/api_service.dart'; // Nạp ApiService
+import 'package:myfschools/presentation/pages/mobile_auth_gate.dart';
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -9,7 +10,9 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Đăng Nhập',
-      home: const FptSignInScreen(),
+      navigatorKey:
+          ApiService.navigatorKey, // [AUDIT C4] Gắn key để redirect 401
+      home: const MobileAuthGate(),
     );
   }
 }

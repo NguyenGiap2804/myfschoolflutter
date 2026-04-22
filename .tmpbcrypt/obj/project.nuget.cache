@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "Atj6w/4mEnI=",
+  "success": true,
+  "projectFilePath": "D:\\FULearning\\Spring Semester 2026 (8)\\PRM393\\myfschools\\.tmpbcrypt\\tmpbcrypt.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\admin\\.nuget\\packages\\bcrypt.net-next\\4.0.3\\bcrypt.net-next.4.0.3.nupkg.sha512"
+  ],
+  "logs": []
+}

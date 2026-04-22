@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "300832176498",
+    "project_id": "myfschools-a50f5",
+    "storage_bucket": "myfschools-a50f5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:300832176498:android:c6c973e7c43047aef245eb",
+        "android_client_info": {
+          "package_name": "com.example.note_mission_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDVV3XCha_CKjyaoiZzE_VQShUaJUyR7pQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
